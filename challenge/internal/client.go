@@ -82,18 +82,31 @@ func (c *Client) SendQueryCustom(ctx context.Context, fqdn string, rtype uint16,
 	}
 
 	var (
-		r      *dns.Msg
-		err    error
-		errAll error
+		r        *dns.Msg
+		err      error
+		errAll   error
+		fallback *dns.Msg
 	)
 
 	for _, ns := range nameservers {
 		r, err = c.exchange(ctx, m, ns)
-		if err == nil && len(r.Answer) > 0 {
-			break
+		if err == nil && r != nil {
+			if len(r.Answer) > 0 {
+				return r, nil
+			}
+
+			// Keep the first NOERROR or NXDOMAIN response. A later nameserver
+			// that refuses or fails must not replace a valid answer.
+			if fallback == nil && (r.Rcode == dns.RcodeSuccess || r.Rcode == dns.RcodeNameError) {
+				fallback = r
+			}
 		}
 
 		errAll = errors.Join(errAll, err)
+	}
+
+	if fallback != nil {
+		return fallback, nil
 	}
 
 	if err != nil {

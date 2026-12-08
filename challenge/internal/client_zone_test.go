@@ -76,6 +76,24 @@ func lookupSoaByFqdnTestCases(t *testing.T) []lookupSoaByFqdnTestCase {
 			},
 		},
 		{
+			desc:      "second nameserver refuses every query",
+			fqdn:      "foo.example.com.",
+			zone:      "example.com.",
+			primaryNs: "ns1.example.com.",
+			nameservers: []string{
+				dnsmock.NewServer().
+					Query("foo.example.com. SOA", dnsmock.Error(dns.RcodeNameError)).
+					Query("example.com. SOA", dnsmock.SOA("")).
+					Build(t).
+					String(),
+				dnsmock.NewServer().
+					Query("foo.example.com. SOA", dnsmock.Error(dns.RcodeRefused)).
+					Query("example.com. SOA", dnsmock.Error(dns.RcodeRefused)).
+					Build(t).
+					String(),
+			},
+		},
+		{
 			desc: "NXDOMAIN",
 			fqdn: "test.lego.invalid.",
 			zone: "lego.invalid.",
